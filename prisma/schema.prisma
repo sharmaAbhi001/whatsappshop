@@ -1,0 +1,92 @@
+// Prisma Schema for WhatsApp Shop & Admin Dashboard (Neon DB / PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  otpCode      String?
+  otpExpiresAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  name        String
+  description String
+  price       Float
+  inventory   Int      @default(0)
+  category    String
+  imageUrl    String
+  tags        String   @default("") // Comma-separated or JSON string
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CustomerPreference {
+  id                String   @id @default(uuid())
+  phone             String   @unique
+  name              String?
+  preferredCategory String?
+  budgetRange       String?
+  preferredStyle    String?
+  notes             String?
+  lastInteraction   DateTime @default(now())
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Cart {
+  id          String     @id @default(uuid())
+  phone       String     @unique
+  totalAmount Float      @default(0.0)
+  status      String     @default("ACTIVE") // ACTIVE, CHECKED_OUT
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  items       CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(uuid())
+  cartId    String
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  name      String
+  price     Float
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+}
+
+model Order {
+  id            String   @id @default(uuid())
+  orderNumber   String   @unique
+  phone         String
+  customerName  String?
+  items         String   // JSON stringified items
+  totalAmount   Float
+  paymentStatus String   @default("PENDING") // PENDING, PAID, COD
+  orderStatus   String   @default("NEW")     // NEW, PROCESSING, COMPLETED, CANCELLED
+  paymentRef    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model WhatsAppLog {
+  id        String   @id @default(uuid())
+  phone     String
+  direction String   // INBOUND, OUTBOUND
+  message   String
+  metadata  String?  // JSON stringified extra info
+  timestamp DateTime @default(now())
+}
