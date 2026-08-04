@@ -138,9 +138,40 @@ WHATSAPP_VERIFY_TOKEN="whatsapp_shop_webhook_verify_token_2026"`}
           </div>
 
           <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
-            <div className="font-bold text-emerald-400 text-sm">4. Start Receiving Messages Live!</div>
+            <div className="font-bold text-emerald-400 text-sm">4. Subscribe your App to the WABA (critical)</div>
             <p className="text-slate-400">
-              Send "HII" from your personal WhatsApp mobile app to your Meta test phone number. The LangGraph agent will automatically respond with product recommendations, manage cart additions, and create orders in your Admin panel!
+              Callback URL verify ≠ receiving events. Meta must link your WhatsApp Business Account to your App.
+              In Graph API Explorer (or curl), with a token that has <code className="text-slate-300 font-mono">whatsapp_business_management</code>:
+            </p>
+            <pre className="p-3 bg-slate-900 rounded-lg text-[11px] font-mono text-slate-200 overflow-x-auto whitespace-pre-wrap">
+{`# Check (empty data = webhooks will NOT reach you)
+GET https://graph.facebook.com/v21.0/{WABA_ID}/subscribed_apps
+
+# Fix — subscribe this app to the WABA
+POST https://graph.facebook.com/v21.0/{WABA_ID}/subscribed_apps`}
+            </pre>
+            <p className="text-slate-400">
+              Your test WABA ID is shown under WhatsApp → API Setup as <strong>WhatsApp Business Account ID</strong>.
+              After POST, GET again and confirm your App ID appears in <code className="text-slate-300 font-mono">data</code>.
+            </p>
+          </div>
+
+          <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
+            <div className="font-bold text-emerald-400 text-sm">5. Meta Callback URL must match this host</div>
+            <p className="text-slate-400">
+              Exact value: <code className="text-emerald-300 font-mono">{webhookUrl}</code>
+              <br />
+              Verify token: <code className="text-emerald-300 font-mono">{verifyToken}</code>
+            </p>
+          </div>
+
+          <div className="p-4 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
+            <div className="font-bold text-emerald-400 text-sm">6. Start Receiving Messages Live!</div>
+            <p className="text-slate-400">
+              Add your personal number as a test recipient, then send "HII" to the Meta test number.
+              Check Vercel Function logs for <code className="text-slate-300 font-mono">[WEBHOOK] Incoming event</code>.
+              Also ensure Vercel env has <code className="text-slate-300 font-mono">WHATSAPP_ACCESS_TOKEN</code> and{' '}
+              <code className="text-slate-300 font-mono">WHATSAPP_PHONE_NUMBER_ID</code> so replies can send.
             </p>
           </div>
         </div>
