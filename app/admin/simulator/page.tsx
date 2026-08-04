@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Send, Phone, Bot, User, Sparkles, RefreshCw, ShoppingCart, Check } from 'lucide-react';
+import { Send, Phone, Bot, Sparkles, RefreshCw, Check } from 'lucide-react';
 
 interface ChatMessage {
   id: string;
@@ -11,13 +11,13 @@ interface ChatMessage {
 }
 
 export default function AdminSimulatorPage() {
-  const [phone, setPhone] = useState('+1 (555) 019-2834');
-  const [inputMessage, setInputMessage] = useState('HII');
+  const [phone, setPhone] = useState('919876543210');
+  const [inputMessage, setInputMessage] = useState('hi');
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: '1',
       sender: 'bot',
-      text: '👋 *Welcome to our WhatsApp Shop!* Reply with *"HII"* to start shopping!',
+      text: '👋 *Simulator ready.* Type *hi* to start. Use *Reset session* to clear cart + checkout state for this phone.',
       timestamp: '12:00 PM',
     },
   ]);
@@ -47,14 +47,31 @@ export default function AdminSimulatorPage() {
 
       const data = await res.json();
 
-      const botReply: ChatMessage = {
-        id: (Date.now() + 1).toString(),
-        sender: 'bot',
-        text: data.reply || 'Thank you for your message!',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      };
-
-      setMessages((prev) => [...prev, botReply]);
+      // Prefer multi-message payload so image captions render as blocks
+      if (Array.isArray(data.messages) && data.messages.length > 0) {
+        const botMsgs: ChatMessage[] = data.messages.map(
+          (m: { type: string; body?: string; caption?: string; link?: string }, i: number) => ({
+            id: `${Date.now()}-${i}`,
+            sender: 'bot' as const,
+            text:
+              m.type === 'image'
+                ? `[Image${m.link ? ': ' + m.link : ''}]\n${m.caption || ''}`
+                : m.body || '',
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          })
+        );
+        setMessages((prev) => [...prev, ...botMsgs]);
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: (Date.now() + 1).toString(),
+            sender: 'bot',
+            text: data.reply || data.error || 'No reply',
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ]);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -62,27 +79,34 @@ export default function AdminSimulatorPage() {
     }
   };
 
-  const handleQuickAction = (actionText: string) => {
-    sendMessage(actionText);
+  const resetSession = async () => {
+    try {
+      await fetch('/api/whatsapp/reset-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, clearLogs: false }),
+      });
+      setMessages([
+        {
+          id: '1',
+          sender: 'bot',
+          text: `Session + cart reset for *${phone}*. Type *hi* to start again.`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
-  const clearChat = () => {
-    setMessages([
-      {
-        id: '1',
-        sender: 'bot',
-        text: '👋 *Welcome to our WhatsApp Shop!* Reply with *"HII"* to start shopping!',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-    ]);
-  };
-
-  // Helper to format WhatsApp markdown (*bold*, _italic_)
   const renderFormattedText = (text: string) => {
     const formatted = text
       .replace(/\*(.*?)\*/g, '<strong>$1</strong>')
       .replace(/_(.*?)_/g, '<em>$1</em>')
-      .replace(/`(.*?)`/g, '<code class="bg-slate-900 px-1 py-0.5 rounded text-emerald-300 font-mono">$1</code>')
+      .replace(
+        /`(.*?)`/g,
+        '<code class="bg-slate-900 px-1 py-0.5 rounded text-emerald-300 font-mono">$1</code>'
+      )
       .replace(/\n/g, '<br/>');
 
     return <div dangerouslySetInnerHTML={{ __html: formatted }} />;
@@ -90,15 +114,14 @@ export default function AdminSimulatorPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white flex items-center gap-2">
             <Bot className="w-6 h-6 text-emerald-400" />
-            <span>Interactive WhatsApp Agent Simulator</span>
+            WhatsApp Agent Simulator
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Test the complete LangGraph flow (Preference collection &rarr; Product recommendation &rarr; Cart &rarr; Payment) live in your browser.
+            Hinglish shopping assistant: greeting → products (images) → cart → partial checkout → address
           </p>
         </div>
 
@@ -109,32 +132,30 @@ export default function AdminSimulatorPage() {
               type="text"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="bg-transparent text-white focus:outline-none w-32 font-mono"
+              className="bg-transparent text-white focus:outline-none w-36 font-mono"
             />
           </div>
           <button
-            onClick={clearChat}
-            className="p-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 rounded-xl text-xs transition"
-            title="Reset Chat"
+            onClick={resetSession}
+            className="px-3 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 rounded-xl text-xs transition flex items-center gap-2"
+            title="Reset server session + cart"
           >
             <RefreshCw className="w-4 h-4" />
+            Reset session
           </button>
         </div>
       </div>
 
-      {/* Simulator Container */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main WhatsApp Chat Window */}
-        <div className="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col h-[560px]">
-          {/* WhatsApp Header */}
+        <div className="lg:col-span-2 bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden flex flex-col h-[560px]">
           <div className="bg-emerald-950/80 border-b border-emerald-500/20 p-4 flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center font-bold">
                 WA
               </div>
               <div>
-                <h3 className="font-bold text-white text-sm">WhatsApp Shop AI Assistant</h3>
-                <span className="text-[10px] text-emerald-400 font-medium">Online • LangGraph Powered</span>
+                <h3 className="font-bold text-white text-sm">Fashion Shop Assistant</h3>
+                <span className="text-[10px] text-emerald-400 font-medium">Online • Session FSM</span>
               </div>
             </div>
             <span className="text-xs text-slate-400 bg-slate-900 px-2.5 py-1 rounded-full border border-slate-800">
@@ -142,7 +163,6 @@ export default function AdminSimulatorPage() {
             </span>
           </div>
 
-          {/* Chat Messages */}
           <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:16px_16px]">
             {messages.map((msg) => (
               <div
@@ -168,42 +188,37 @@ export default function AdminSimulatorPage() {
               <div className="flex justify-start">
                 <div className="bg-slate-800 text-slate-400 rounded-2xl px-4 py-2.5 text-xs border border-slate-700/80 animate-pulse flex items-center gap-2">
                   <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>LangGraph Agent generating response...</span>
+                  Agent thinking...
                 </div>
               </div>
             )}
           </div>
 
-          {/* Quick Pre-set Buttons */}
           <div className="p-2.5 bg-slate-950 border-t border-slate-800/80 flex items-center gap-2 overflow-x-auto text-[11px]">
-            <span className="text-slate-500 font-semibold px-2">Quick:</span>
-            <button
-              onClick={() => handleQuickAction('HII')}
-              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded-lg border border-slate-700 whitespace-nowrap transition"
-            >
-              1. Reply "HII"
-            </button>
-            <button
-              onClick={() => handleQuickAction('Clothing')}
-              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded-lg border border-slate-700 whitespace-nowrap transition"
-            >
-              2. Select "Clothing"
-            </button>
-            <button
-              onClick={() => handleQuickAction('Buy 1')}
-              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded-lg border border-slate-700 whitespace-nowrap transition"
-            >
-              3. Reply "Buy 1"
-            </button>
-            <button
-              onClick={() => handleQuickAction('Checkout')}
-              className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded-lg border border-slate-700 whitespace-nowrap transition"
-            >
-              4. Reply "Checkout"
-            </button>
+            {[
+              'hi',
+              'catalog',
+              '2000 ke under kurta',
+              'stock P-0001',
+              'add 1',
+              'cart',
+              'checkout',
+              'more',
+              'sab',
+              'skip',
+              'UPI',
+              'YES',
+            ].map((q) => (
+              <button
+                key={q}
+                onClick={() => sendMessage(q)}
+                className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded-lg border border-slate-700 whitespace-nowrap"
+              >
+                {q}
+              </button>
+            ))}
           </div>
 
-          {/* Chat Input Bar */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -215,45 +230,44 @@ export default function AdminSimulatorPage() {
               type="text"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
-              placeholder="Type message like 'HII', 'Clothing', 'Buy 1', or 'Checkout'..."
-              className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+              placeholder="Message..."
+              className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"
             />
             <button
               type="submit"
               disabled={loading || !inputMessage.trim()}
-              className="p-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl transition disabled:opacity-50"
+              className="p-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl disabled:opacity-50"
             >
               <Send className="w-4 h-4" />
             </button>
           </form>
         </div>
 
-        {/* How It Works Guide Panel */}
         <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-4">
           <h3 className="font-bold text-white text-base flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-emerald-400" />
-            <span>Agent Workflow Lifecycle</span>
+            Test flow
           </h3>
-
           <div className="space-y-3 text-xs text-slate-300">
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
-              <span className="font-semibold text-emerald-400">Step 1: Greeting & Preference</span>
-              <p className="text-slate-400">Customer messages "HII". Bot presents available shop categories.</p>
+            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
+              <span className="font-semibold text-emerald-400">1. Greeting</span>
+              <p className="text-slate-400 mt-1">hi / namaste → 2 featured products + how to shop</p>
             </div>
-
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
-              <span className="font-semibold text-emerald-400">Step 2: AI Recommendations</span>
-              <p className="text-slate-400">Bot fetches matching products + cross-sell item from database and records customer preference in CRM.</p>
+            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
+              <span className="font-semibold text-emerald-400">2. Natural language</span>
+              <p className="text-slate-400 mt-1">
+                catalog · &quot;2000 ke under kurta&quot; · wedding / style queries
+              </p>
             </div>
-
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
-              <span className="font-semibold text-emerald-400">Step 3: Cart Creation</span>
-              <p className="text-slate-400">Replying "Buy 1" calculates line total and updates cart state.</p>
+            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
+              <span className="font-semibold text-emerald-400">3. Product ID + cart</span>
+              <p className="text-slate-400 mt-1">P-0001 / KURTA-001 · add 1 · stock P-0001</p>
             </div>
-
-            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-1">
-              <span className="font-semibold text-emerald-400">Step 4: Payment & Admin Sync</span>
-              <p className="text-slate-400">Replying "Checkout" places the order in database and notifies Admin dashboard immediately.</p>
+            <div className="p-3 bg-slate-950 border border-slate-800 rounded-xl">
+              <span className="font-semibold text-emerald-400">4. Checkout</span>
+              <p className="text-slate-400 mt-1">
+                Partial lines → qty → name → address → UPI/COD → YES
+              </p>
             </div>
           </div>
         </div>

@@ -5,9 +5,15 @@
   "scripts": {
     "dev": "next dev --webpack",
     "tunnel": "npx cloudflared tunnel --url http://localhost:3000",
-    "build": "next build --webpack",
+    "build": "prisma generate && next build --webpack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:push": "prisma db push",
+    "db:generate": "prisma generate"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@langchain/core": "^1.2.3",
@@ -16,7 +22,9 @@
     "@neondatabase/serverless": "^1.1.0",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.10.0",
     "clsx": "^2.1.1",
+    "jose": "^6.2.8",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^1.27.0",
     "next": "16.2.12",
@@ -39,6 +47,7 @@
     "eslint-config-next": "16.2.12",
     "prisma": "^6.19.3",
     "tailwindcss": "^4",
+    "tsx": "^4.23.5",
     "typescript": "^5"
   }
 }

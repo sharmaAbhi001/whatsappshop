@@ -10,25 +10,30 @@ datasource db {
 }
 
 model AdminUser {
-  id           String    @id @default(uuid())
-  email        String    @unique
-  name         String?
-  passwordHash String
-  otpCode      String?
-  otpExpiresAt DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id                 String    @id @default(uuid())
+  username           String    @unique @default("admin")
+  email              String?   @unique
+  name               String?
+  passwordHash       String
+  mustChangePassword Boolean   @default(true)
+  otpCode            String?
+  otpExpiresAt       DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 }
 
 model Product {
   id          String   @id @default(uuid())
+  code        String   @unique @default(cuid()) // Prefer P-NNNN via app; default for safe migration
+  sku         String?  @unique // Optional human/group caption id: KURTA-001
   name        String
   description String
-  price       Float
+  price       Float // INR
   inventory   Int      @default(0)
   category    String
-  imageUrl    String
-  tags        String   @default("") // Comma-separated or JSON string
+  imageUrl    String   @default("")
+  imageKey    String?
+  tags        String   @default("") // Comma-separated
   isAvailable Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -69,24 +74,35 @@ model CartItem {
 }
 
 model Order {
-  id            String   @id @default(uuid())
-  orderNumber   String   @unique
-  phone         String
-  customerName  String?
-  items         String   // JSON stringified items
-  totalAmount   Float
-  paymentStatus String   @default("PENDING") // PENDING, PAID, COD
-  orderStatus   String   @default("NEW")     // NEW, PROCESSING, COMPLETED, CANCELLED
-  paymentRef    String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id              String   @id @default(uuid())
+  orderNumber     String   @unique
+  phone           String
+  customerName    String   @default("Customer")
+  shippingAddress String   @default("")
+  items           String // JSON snapshot
+  totalAmount     Float
+  paymentStatus   String   @default("PENDING") // PENDING, PAID, FAILED, COD
+  paymentMethod   String? // UPI | COD
+  paymentRef      String? // Razorpay / payment-link hook
+  orderStatus     String   @default("NEW") // NEW, CONFIRMED, PACKED, SHIPPED, DELIVERED, CANCELLED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 model WhatsAppLog {
   id        String   @id @default(uuid())
   phone     String
-  direction String   // INBOUND, OUTBOUND
+  direction String // INBOUND, OUTBOUND
   message   String
-  metadata  String?  // JSON stringified extra info
+  metadata  String? // JSON
   timestamp DateTime @default(now())
+}
+
+model ConversationSession {
+  id        String   @id @default(uuid())
+  phone     String   @unique
+  step      String   @default("IDLE") // IDLE | BROWSE | CART | CHECKOUT_SELECT | CHECKOUT_QTY | COLLECT_NAME | COLLECT_ADDRESS | COLLECT_PAYMENT | CONFIRM
+  context   String? // JSON blob
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
 }

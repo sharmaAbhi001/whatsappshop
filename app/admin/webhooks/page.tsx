@@ -14,7 +14,7 @@ export default function AdminWebhooksPage() {
     }
   }, []);
 
-  const verifyToken = 'whatsapp_shop_webhook_verify_token_2026';
+  const verifyToken = process.env.NEXT_PUBLIC_WHATSAPP_VERIFY_TOKEN || 'Set WHATSAPP_VERIFY_TOKEN in .env';
 
   const copyToClipboard = (text: string, setFn: (val: boolean) => void) => {
     navigator.clipboard.writeText(text);
@@ -133,7 +133,10 @@ export default function AdminWebhooksPage() {
             <pre className="p-3 bg-slate-900 rounded-lg text-[11px] font-mono text-slate-200 overflow-x-auto">
 {`WHATSAPP_PHONE_NUMBER_ID="1000123456789"
 WHATSAPP_ACCESS_TOKEN="EAAG..."
-WHATSAPP_VERIFY_TOKEN="whatsapp_shop_webhook_verify_token_2026"`}
+WHATSAPP_VERIFY_TOKEN="your_verify_token"
+WHATSAPP_APP_SECRET="your_meta_app_secret"
+SHOP_UPI_ID="yourshop@upi"
+SHOP_NAME="Your Fashion Shop"`}
             </pre>
           </div>
 

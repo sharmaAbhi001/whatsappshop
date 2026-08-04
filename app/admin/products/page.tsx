@@ -1,24 +1,42 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Package, Edit, Trash2, CheckCircle, XCircle, Search, Sparkles } from 'lucide-react';
+import { Plus, Package, Trash2, Search, Upload, X } from 'lucide-react';
+
+type Product = {
+  id: string;
+  code: string;
+  sku?: string | null;
+  name: string;
+  description: string;
+  price: number;
+  inventory: number;
+  category: string;
+  imageUrl: string;
+  tags: string;
+  isAvailable: boolean;
+};
+
+const emptyForm = {
+  name: '',
+  description: '',
+  price: '',
+  inventory: '10',
+  category: 'Kurtas',
+  sku: '',
+  imageUrl: '',
+  imageKey: '',
+  tags: '',
+};
 
 export default function AdminProductsPage() {
-  const [products, setProducts] = useState<any[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
-
-  // Form state
-  const [form, setForm] = useState({
-    name: '',
-    description: '',
-    price: '',
-    inventory: '10',
-    category: 'Clothing',
-    imageUrl: '',
-    tags: '',
-  });
+  const [form, setForm] = useState(emptyForm);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState('');
 
   const fetchProducts = async () => {
     setLoading(true);
@@ -37,262 +55,282 @@ export default function AdminProductsPage() {
     fetchProducts();
   }, []);
 
+  const handleUpload = async (file: File) => {
+    setUploading(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/products/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Upload failed');
+      setForm((f) => ({ ...f, imageUrl: data.imageUrl, imageKey: data.imageKey || '' }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     try {
       const res = await fetch('/api/products', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-
-      if (res.ok) {
-        setShowModal(false);
-        setForm({
-          name: '',
-          description: '',
-          price: '',
-          inventory: '10',
-          category: 'Clothing',
-          imageUrl: '',
-          tags: '',
-        });
-        fetchProducts();
-      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Create failed');
+      setShowModal(false);
+      setForm(emptyForm);
+      fetchProducts();
     } catch (err) {
-      console.error(err);
+      setError(err instanceof Error ? err.message : 'Create failed');
     }
   };
 
   const toggleAvailability = async (id: string, currentStatus: boolean) => {
-    try {
-      await fetch(`/api/products/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isAvailable: !currentStatus }),
-      });
-      fetchProducts();
-    } catch (err) {
-      console.error(err);
-    }
+    await fetch(`/api/products/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isAvailable: !currentStatus }),
+    });
+    fetchProducts();
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this product?')) return;
-    try {
-      await fetch(`/api/products/${id}`, { method: 'DELETE' });
-      fetchProducts();
-    } catch (err) {
-      console.error(err);
-    }
+    if (!confirm('Delete this product?')) return;
+    await fetch(`/api/products/${id}`, { method: 'DELETE' });
+    fetchProducts();
   };
 
-  const filteredProducts = products.filter(
+  const filtered = products.filter(
     (p) =>
       p.name.toLowerCase().includes(search.toLowerCase()) ||
-      p.category.toLowerCase().includes(search.toLowerCase())
+      p.category.toLowerCase().includes(search.toLowerCase()) ||
+      p.code?.toLowerCase().includes(search.toLowerCase()) ||
+      (p.sku || '').toLowerCase().includes(search.toLowerCase())
   );
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white flex items-center gap-2">
             <Package className="w-6 h-6 text-emerald-400" />
-            <span>Product & Inventory Management</span>
+            Products & Inventory
           </h1>
           <p className="text-sm text-slate-400 mt-1">
-            Add products with prices and stock levels. Product additions sync to the LangGraph AI recommendation engine.
+            Auto codes (P-0001) + optional SKU matching WhatsApp group captions.
           </p>
         </div>
-
         <button
           onClick={() => setShowModal(true)}
-          className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
+          className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs rounded-xl flex items-center gap-2"
         >
-          <Plus className="w-4 h-4" />
-          <span>Add New Product</span>
+          <Plus className="w-4 h-4" /> Add Product
         </button>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="flex items-center gap-4 bg-slate-900/60 border border-slate-800 p-3 rounded-2xl">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by product name or category..."
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-          />
+      <div className="relative max-w-md">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name, code, SKU, category..."
+          className="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white"
+        />
+      </div>
+
+      <div className="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-950/80 text-slate-400 uppercase tracking-wider border-b border-slate-800">
+              <tr>
+                <th className="px-4 py-3">Product</th>
+                <th className="px-4 py-3">Code / SKU</th>
+                <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Price</th>
+                <th className="px-4 py-3">Stock</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/60">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                    Loading...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                    No products yet
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((p) => (
+                  <tr key={p.id} className="hover:bg-slate-800/30">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        {p.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={p.imageUrl} alt="" className="w-10 h-10 rounded-lg object-cover" />
+                        ) : (
+                          <div className="w-10 h-10 rounded-lg bg-slate-800" />
+                        )}
+                        <div>
+                          <div className="font-semibold text-white">{p.name}</div>
+                          <div className="text-slate-500 line-clamp-1 max-w-[200px]">{p.description}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-mono">
+                      <div className="text-emerald-400">{p.code}</div>
+                      {p.sku && <div className="text-slate-500">{p.sku}</div>}
+                    </td>
+                    <td className="px-4 py-3 text-slate-300">{p.category}</td>
+                    <td className="px-4 py-3 text-emerald-400 font-semibold">
+                      ₹{Number(p.price).toLocaleString('en-IN')}
+                    </td>
+                    <td className="px-4 py-3 text-white">{p.inventory}</td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => toggleAvailability(p.id, p.isAvailable)}
+                        className={`px-2 py-1 rounded-full text-[10px] border ${
+                          p.isAvailable
+                            ? 'border-emerald-500/40 text-emerald-300'
+                            : 'border-rose-500/40 text-rose-300'
+                        }`}
+                      >
+                        {p.isAvailable ? 'Available' : 'Hidden'}
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        onClick={() => handleDelete(p.id)}
+                        className="p-2 text-rose-400 hover:bg-rose-500/10 rounded-lg"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      {/* Products Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredProducts.map((product) => (
-          <div
-            key={product.id}
-            className="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between group hover:border-slate-700 transition"
-          >
-            <div>
-              <div className="h-44 bg-slate-950 relative overflow-hidden">
-                <img
-                  src={product.imageUrl || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30'}
-                  alt={product.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                />
-                <div className="absolute top-3 left-3 bg-slate-950/80 backdrop-blur-md px-2.5 py-1 rounded-lg text-[11px] font-semibold text-emerald-400 border border-slate-800">
-                  {product.category}
-                </div>
-                <div className="absolute top-3 right-3">
-                  <button
-                    onClick={() => toggleAvailability(product.id, product.isAvailable)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border flex items-center gap-1 ${
-                      product.isAvailable
-                        ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                        : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
-                    }`}
-                  >
-                    {product.isAvailable ? <CheckCircle className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                    <span>{product.isAvailable ? 'In Stock' : 'Disabled'}</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-5 space-y-2">
-                <h3 className="font-semibold text-white text-base leading-snug">{product.name}</h3>
-                <p className="text-xs text-slate-400 line-clamp-2">{product.description}</p>
-                <div className="flex items-center justify-between pt-2">
-                  <span className="text-lg font-bold text-emerald-400">${product.price.toFixed(2)}</span>
-                  <span className="text-xs text-slate-400 font-medium">Inventory: {product.inventory} left</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-4 bg-slate-950/40 border-t border-slate-800 flex items-center justify-end gap-2">
-              <button
-                onClick={() => handleDelete(product.id)}
-                className="p-2 text-rose-400 hover:bg-rose-500/10 rounded-lg transition"
-                title="Delete Product"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Add Product Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-2xl p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Plus className="w-5 h-5 text-emerald-400" />
-                <span>Add Product to Shop</span>
-              </h2>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-white">
-                ✕
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+          <div className="w-full max-w-lg bg-slate-900 border border-slate-800 rounded-2xl p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-white">Add Product</h2>
+              <button onClick={() => setShowModal(false)} className="text-slate-400">
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleAddProduct} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Product Name</label>
+            {error && (
+              <div className="mb-3 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={handleAddProduct} className="space-y-3">
+              <input
+                required
+                placeholder="Product name"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white"
+              />
+              <textarea
+                placeholder="Description"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white"
+                rows={2}
+              />
+              <div className="grid grid-cols-2 gap-3">
                 <input
-                  type="text"
                   required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="e.g. Leather Denim Jacket"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-emerald-500"
+                  type="number"
+                  placeholder="Price (INR)"
+                  value={form.price}
+                  onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white"
+                />
+                <input
+                  type="number"
+                  placeholder="Inventory"
+                  value={form.inventory}
+                  onChange={(e) => setForm({ ...form, inventory: e.target.value })}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white"
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Price ($)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={form.price}
-                    onChange={(e) => setForm({ ...form, price: e.target.value })}
-                    placeholder="49.99"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-emerald-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Stock Count</label>
-                  <input
-                    type="number"
-                    required
-                    value={form.inventory}
-                    onChange={(e) => setForm({ ...form, inventory: e.target.value })}
-                    placeholder="25"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Category</label>
-                  <select
-                    value={form.category}
-                    onChange={(e) => setForm({ ...form, category: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-emerald-500"
-                  >
-                    <option value="Clothing">Clothing</option>
-                    <option value="Electronics">Electronics</option>
-                    <option value="Accessories">Accessories</option>
-                    <option value="Beverages">Beverages</option>
-                    <option value="Home & Lifestyle">Home & Lifestyle</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Image URL</label>
-                  <input
-                    type="text"
-                    value={form.imageUrl}
-                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                    placeholder="https://..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-emerald-500"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Description</label>
-                <textarea
-                  rows={3}
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Describe the features and materials..."
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:border-emerald-500"
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  required
+                  placeholder="Category"
+                  value={form.category}
+                  onChange={(e) => setForm({ ...form, category: e.target.value })}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white"
+                />
+                <input
+                  placeholder="SKU (e.g. KURTA-001)"
+                  value={form.sku}
+                  onChange={(e) => setForm({ ...form, sku: e.target.value })}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white font-mono"
                 />
               </div>
+              <input
+                placeholder="Tags (comma separated)"
+                value={form.tags}
+                onChange={(e) => setForm({ ...form, tags: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white"
+              />
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs rounded-xl transition"
-                >
-                  Save & Sync to WhatsApp Bot
-                </button>
+              <div className="space-y-2">
+                <label className="text-xs text-slate-400">Image</label>
+                <div className="flex gap-2">
+                  <label className="flex-1 flex items-center justify-center gap-2 py-2.5 border border-dashed border-slate-700 rounded-xl text-xs text-slate-300 cursor-pointer hover:border-emerald-500/50">
+                    <Upload className="w-4 h-4" />
+                    {uploading ? 'Uploading...' : 'Upload to Cloudinary'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={uploading}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleUpload(f);
+                      }}
+                    />
+                  </label>
+                </div>
+                <input
+                  placeholder="Or paste image URL"
+                  value={form.imageUrl}
+                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm text-white"
+                />
+                {form.imageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={form.imageUrl} alt="Preview" className="w-24 h-24 object-cover rounded-lg" />
+                )}
               </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl text-sm"
+              >
+                Create Product
+              </button>
             </form>
           </div>
         </div>

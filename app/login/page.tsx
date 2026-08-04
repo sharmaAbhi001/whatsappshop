@@ -1,13 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ShoppingBag, ArrowRight, ShieldCheck, Mail, Lock, Sparkles } from 'lucide-react';
+import { ShoppingBag, ArrowRight, ShieldCheck, User, Lock, Sparkles } from 'lucide-react';
 
 export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState('admin@shop.com');
-  const [password, setPassword] = useState('admin123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -20,7 +18,7 @@ export default function LoginPage() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ username, password }),
       });
 
       const data = await res.json();
@@ -29,10 +27,13 @@ export default function LoginPage() {
         throw new Error(data.error || 'Login failed');
       }
 
-      // Redirect to OTP verification step
-      window.location.href = `/verify-otp?email=${encodeURIComponent(email)}`;
-    } catch (err: any) {
-      setError(err.message || 'Something went wrong');
+      if (data.mustChangePassword) {
+        window.location.href = '/admin/settings';
+      } else {
+        window.location.href = '/admin';
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong');
     } finally {
       setLoading(false);
     }
@@ -40,7 +41,6 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Background Glow Elements */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -50,30 +50,30 @@ export default function LoginPage() {
             <ShoppingBag className="w-7 h-7" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-white">WhatsApp Shop Admin</h1>
-          <p className="text-sm text-slate-400 mt-1">Single-Tenant Management & AI Automation</p>
+          <p className="text-sm text-slate-400 mt-1">Single-tenant store management</p>
         </div>
 
         {error && (
-          <div className="mb-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-sm flex items-start gap-2">
-            <span>⚠️</span>
-            <span>{error}</span>
+          <div className="mb-6 p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-sm">
+            {error}
           </div>
         )}
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
             <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
-              Admin Email
+              Admin Username / Email
             </label>
             <div className="relative">
-              <Mail className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <User className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
                 required
+                autoComplete="username"
                 className="w-full bg-slate-950/60 border border-slate-800 rounded-xl pl-11 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
-                placeholder="admin@shop.com"
+                placeholder="admin"
               />
             </div>
           </div>
@@ -89,6 +89,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                autoComplete="current-password"
                 className="w-full bg-slate-950/60 border border-slate-800 rounded-xl pl-11 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition"
                 placeholder="••••••••"
               />
@@ -97,7 +98,7 @@ export default function LoginPage() {
 
           <div className="p-3.5 rounded-xl bg-slate-950/40 border border-slate-800/80 text-xs text-slate-400 flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>Protected with 2FA OTP verification via Resend.</span>
+            <span>Secure httpOnly session. Default seed requires password change on first login.</span>
           </div>
 
           <button
@@ -106,26 +107,19 @@ export default function LoginPage() {
             className="w-full py-3.5 px-4 bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-semibold rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 disabled:opacity-50"
           >
             {loading ? (
-              <span>Sending OTP...</span>
+              <span>Authenticating...</span>
             ) : (
               <>
-                <span>Continue to OTP Verification</span>
+                <span>Sign In</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
         </form>
 
-        <div className="mt-6 text-center text-sm text-slate-400">
-          Need an admin account?{' '}
-          <a href="/signup" className="text-emerald-400 hover:underline font-medium">
-            Sign up
-          </a>
-        </div>
-
         <div className="mt-6 pt-6 border-t border-slate-800/80 text-center text-xs text-slate-500 flex items-center justify-center gap-1">
           <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Powered by LangChain, LangGraph & OpenAI</span>
+          <span>Fashion shop WhatsApp shopping assistant</span>
         </div>
       </div>
     </div>

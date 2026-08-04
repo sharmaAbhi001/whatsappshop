@@ -25,6 +25,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     { label: 'Customer CRM', href: '/admin/customers', icon: Users },
     { label: 'Live WA Simulator', href: '/admin/simulator', icon: MessageSquareCode, badge: 'AI Live' },
     { label: 'Webhooks & Meta Setup', href: '/admin/webhooks', icon: Webhook },
+    { label: 'Security & Password', href: '/admin/settings', icon: Sparkles },
   ];
 
   const handleLogout = async () => {
@@ -79,7 +80,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="p-4 border-t border-slate-800">
           <div className="p-3 mb-3 rounded-xl bg-slate-950/60 border border-slate-800 text-xs text-slate-400 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>LangGraph Agent Active</span>
+            <span>Shopping Agent Active</span>
           </div>
 
           <button
