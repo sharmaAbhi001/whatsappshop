@@ -78,19 +78,25 @@ export function flattenMessages(messages: OutboundMessage[]): string {
 
 import crypto from 'crypto';
 
+/**
+ * Meta signs webhook POSTs with the App Secret (x-hub-signature-256).
+ * - If WHATSAPP_APP_SECRET is set: verify signature (reject if missing/wrong).
+ * - If unset: accept the request and log a warning (common during first-time Meta setup).
+ *   Set the secret in Vercel for production security:
+ *   Meta App → Settings → Basic → App Secret.
+ */
 export function verifyWhatsAppSignature(rawBody: string, signatureHeader: string | null): boolean {
-  const appSecret = process.env.WHATSAPP_APP_SECRET;
+  const appSecret = (process.env.WHATSAPP_APP_SECRET || '').trim();
   if (!appSecret) {
-    // In production fail closed; in dev allow if secret unset
-    if (process.env.NODE_ENV === 'production') {
-      console.error('[WA] WHATSAPP_APP_SECRET required in production');
-      return false;
-    }
-    console.warn('[WA] WHATSAPP_APP_SECRET unset — skipping signature check (dev only)');
+    console.warn(
+      '[WA] WHATSAPP_APP_SECRET unset — accepting webhook without signature check. ' +
+        'Add App Secret (Meta → Settings → Basic) to secure production.'
+    );
     return true;
   }
 
   if (!signatureHeader?.startsWith('sha256=')) {
+    console.warn('[WA] Missing or invalid x-hub-signature-256 header');
     return false;
   }
 
@@ -98,7 +104,10 @@ export function verifyWhatsAppSignature(rawBody: string, signatureHeader: string
   const hmac = crypto.createHmac('sha256', appSecret).update(rawBody, 'utf8').digest('hex');
 
   try {
-    return crypto.timingSafeEqual(Buffer.from(expected, 'hex'), Buffer.from(hmac, 'hex'));
+    const a = Buffer.from(expected, 'hex');
+    const b = Buffer.from(hmac, 'hex');
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
   } catch {
     return false;
   }
