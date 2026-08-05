@@ -42,7 +42,7 @@ async function main() {
       inventory: 12,
       category: 'Kurtas',
       imageUrl:
-        'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1610030469983-98e550d6193c?fm=jpg&fit=crop&w=600&q=80',
       tags: 'kurta, silk, festive, red',
       isAvailable: true,
     },
@@ -55,7 +55,7 @@ async function main() {
       inventory: 20,
       category: 'Kurtas',
       imageUrl:
-        'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1594938298603-c8148c4dae35?fm=jpg&fit=crop&w=600&q=80',
       tags: 'kurta, cotton, casual',
       isAvailable: true,
     },
@@ -68,7 +68,7 @@ async function main() {
       inventory: 6,
       category: 'Sarees',
       imageUrl:
-        'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1610030469983-98e550d6193c?fm=jpg&fit=crop&w=600&q=80',
       tags: 'saree, banarasi, wedding',
       isAvailable: true,
     },
@@ -81,7 +81,7 @@ async function main() {
       inventory: 30,
       category: 'Accessories',
       imageUrl:
-        'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?fm=jpg&fit=crop&w=600&q=80',
       tags: 'dupatta, accessories',
       isAvailable: true,
     },
@@ -94,7 +94,7 @@ async function main() {
       inventory: 3,
       category: 'Lehengas',
       imageUrl:
-        'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?fm=jpg&fit=crop&w=600&q=80',
       tags: 'lehenga, bridal, wedding',
       isAvailable: true,
     },
