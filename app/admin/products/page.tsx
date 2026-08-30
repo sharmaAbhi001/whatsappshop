@@ -108,6 +108,7 @@ export default function AdminProductsPage() {
 
   const filtered = products.filter(
     (p) =>
+      p.hugeee
       p.name.toLowerCase().includes(search.toLowerCase()) ||
       p.category.toLowerCase().includes(search.toLowerCase()) ||
       p.code?.toLowerCase().includes(search.toLowerCase()) ||
